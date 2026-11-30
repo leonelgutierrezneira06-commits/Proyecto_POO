@@ -1,0 +1,19 @@
+digraph Clases {
+  graph [rankdir=TB, bgcolor="white", pad=.2, nodesep=.24, ranksep=.45];
+  node [shape=record, style=filled, color="#456e5b", fillcolor="#edf5ee", fontname="DejaVu Sans", fontsize=11];
+  edge [color="#587367", fontname="DejaVu Sans", fontsize=9];
+  Contrato [label="{«interface» Strategy\<I, O\>|+ id() : String\l+ supports(Context) : boolean\l+ execute(I) : Result\<O\>\l}"];
+  Eco [label="{EstrategiaEcoEnergia|Java}"];
+  Performance [label="{PerformanceEnergyStrategy|Java}"];
+  Adaptive [label="{AdaptiveEnergyStrategy|Scala}"];
+  Selector [label="{StrategySelector|+ seleccionar(Context) : Decision\l}"];
+  Control [label="{EnergyController|+ evaluar(EnergyInput) : Evaluation\l}"];
+  Monitor [label="{Monitor|+ medir(EnergyInput) : Context\l}"];
+  Control -> Monitor [label=" valida "];
+  Control -> Selector [label=" consulta "];
+  Selector -> Contrato [label=" selecciona "];
+  Eco -> Contrato [style=dashed, arrowhead=empty];
+  Performance -> Contrato [style=dashed, arrowhead=empty];
+  Adaptive -> Contrato [style=dashed, arrowhead=empty];
+  {rank=same; Eco; Performance; Adaptive}
+}

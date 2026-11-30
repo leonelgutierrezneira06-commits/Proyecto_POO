@@ -1,0 +1,8 @@
+digraph Datos {
+  graph [rankdir=LR, bgcolor="white", pad=.2, nodesep=.4, ranksep=.5];
+  node [shape=record, style="filled", color="#456e5b", fillcolor="#edf5ee", fontname="DejaVu Sans", fontsize=11];
+  edge [color="#587367", fontname="DejaVu Sans", fontsize=9];
+  D [label="{DISPOSITIVO|id (PK)\lnombre\ltipo\lconsumo_vatios\l}"];
+  R [label="{REGISTRO|id (PK)\ldispositivo_id (FK opcional)\lfecha_hora · escenario\lcarga · temperatura\lpotencia_original · potencia_final\lahorro_porcentaje · estrategia\lregla · accion · tiempo_ms\ldispositivo_nombre · tipo\l}"];
+  D -> R [label=" 0..1 a 0..* "];
+}

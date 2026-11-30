@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>pe.edu.utp</groupId><artifactId>adaptive-system</artifactId><version>1.0.0</version></parent>
+  <artifactId>launcher</artifactId>
+  <dependencies>
+    <dependency><groupId>pe.edu.utp</groupId><artifactId>plugin-api</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>pe.edu.utp</groupId><artifactId>domain</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>pe.edu.utp</groupId><artifactId>adaptive-core</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>pe.edu.utp</groupId><artifactId>plugins-java</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>pe.edu.utp</groupId><artifactId>plugins-scala</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>pe.edu.utp</groupId><artifactId>persistence</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId><version>${jackson.version}</version></dependency>
+  </dependencies>
+  <build>
+    <resources>
+      <resource><directory>src/main/resources</directory></resource>
+      <resource><directory>${project.basedir}/../config</directory><targetPath>config</targetPath></resource>
+    </resources>
+    <plugins>
+      <plugin>
+        <groupId>org.jacoco</groupId><artifactId>jacoco-maven-plugin</artifactId>
+        <executions><execution><id>coverage-aggregate</id><phase>verify</phase>
+          <goals><goal>report-aggregate</goal></goals>
+          <configuration><includeCurrentProject>true</includeCurrentProject></configuration>
+        </execution></executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId><artifactId>maven-shade-plugin</artifactId><version>3.6.1</version>
+        <executions><execution><phase>package</phase><goals><goal>shade</goal></goals><configuration>
+          <createDependencyReducedPom>false</createDependencyReducedPom>
+          <shadedArtifactAttached>true</shadedArtifactAttached><shadedClassifierName>app</shadedClassifierName>
+          <filters><filter><artifact>*:*</artifact><excludes><exclude>META-INF/*.SF</exclude><exclude>META-INF/*.DSA</exclude><exclude>META-INF/*.RSA</exclude><exclude>module-info.class</exclude></excludes></filter></filters>
+          <transformers>
+            <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+            <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer"><mainClass>pe.edu.utp.proyecto_poo.launcher.Main</mainClass></transformer>
+          </transformers>
+        </configuration></execution></executions>
+      </plugin>
+    </plugins>
+  </build>
+  <profiles>
+    <profile>
+      <id>panel</id>
+      <activation><property><name>helio.run</name></property></activation>
+      <build><plugins><plugin>
+        <groupId>org.codehaus.mojo</groupId><artifactId>exec-maven-plugin</artifactId><version>3.5.0</version>
+        <executions><execution><id>panel-local</id><phase>package</phase><goals><goal>exec</goal></goals>
+          <configuration>
+            <executable>${java.home}/bin/java</executable>
+            <workingDirectory>${project.basedir}/..</workingDirectory>
+            <arguments><argument>-jar</argument><argument>${project.build.directory}/${project.build.finalName}-app.jar</argument><argument>--abrir</argument></arguments>
+          </configuration>
+        </execution></executions>
+      </plugin></plugins></build>
+    </profile>
+  </profiles>
+</project>

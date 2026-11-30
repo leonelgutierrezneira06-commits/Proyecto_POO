@@ -1,0 +1,20 @@
+digraph Arquitectura {
+  graph [rankdir=TB, bgcolor="white", pad=.2, nodesep=.3, ranksep=.40, fontname="DejaVu Sans"];
+  node [shape=component, style="filled", color="#456e5b", fillcolor="#edf5ee", fontname="DejaVu Sans", fontsize=11];
+  edge [color="#587367", fontname="DejaVu Sans", fontsize=9];
+  Web [label="Panel web / consola"];
+  Launcher [label="launcher\nEnergyService"];
+  Core [label="adaptive-core\nMonitor · Controller · Selector"];
+  API [label="plugin-api\nStrategy<I, O>"];
+  Domain [label="domain\nLecturas y resultados"];
+  Java [label="plugins-java\nECO · Performance"];
+  Scala [label="plugins-scala\nAdaptive"];
+  Repo [label="persistence\nRepositorios JDBC"];
+  DB [shape=cylinder, label="SQLite", fillcolor="#fff2d7", color="#a0762c"];
+  Config [shape=note, label="config.json", fillcolor="#fff2d7", color="#a0762c"];
+  Web -> Launcher; Launcher -> Core; Launcher -> Repo; Launcher -> Config [label=" lee "];
+  Core -> API [label=" selecciona "]; Core -> Java [style=dashed, label=" Reflection "]; Core -> Scala [style=dashed];
+  Java -> API; Scala -> API; Core -> Domain; Repo -> Domain; Repo -> DB;
+  {rank=same; Repo; Core; Config}
+  {rank=same; DB; Java; Scala}
+}

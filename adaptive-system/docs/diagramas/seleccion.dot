@@ -1,0 +1,9 @@
+digraph Seleccion {
+  graph [rankdir=TB, bgcolor="white", pad=.2, nodesep=.32, ranksep=.35];
+  node [shape=box, style="rounded,filled", color="#456e5b", fillcolor="#edf5ee", fontname="DejaVu Sans", fontsize=11];
+  edge [color="#587367", fontname="DejaVu Sans", fontsize=9];
+  A [label="Monitor valida la lectura"]; B [label="¿Temperatura ≥ 85 °C?", shape=diamond]; C [label="¿Carga ≥ 70 % y Performance\nadmite el contexto?", shape=diamond]; D [label="¿Carga < 40 %?", shape=diamond];
+  Adaptive [label="Adaptive (Scala)"]; Perf [label="Performance (Java)"]; Eco [label="ECO (Java)"]; R [label="Validar y guardar el resultado"];
+  A -> B; B -> Adaptive [label=" Sí "]; B -> C [label=" No "]; C -> Perf [label=" Sí "]; C -> D [label=" No "]; D -> Eco [label=" Sí "]; D -> Adaptive [label=" No "]; Adaptive -> R; Perf -> R; Eco -> R;
+  {rank=same; Adaptive; Perf; Eco}
+}
