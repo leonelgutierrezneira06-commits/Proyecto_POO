@@ -1,4 +1,3 @@
-
 package pe.edu.utp.proyecto_poo.plugins.scala
 
 import pe.edu.utp.proyecto_poo.api.{Strategy, Context, Result}
