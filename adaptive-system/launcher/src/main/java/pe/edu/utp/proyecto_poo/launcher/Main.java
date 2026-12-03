@@ -52,7 +52,7 @@ public final class Main {
         }
     }
 
-    static EnergyService preparar(AppConfig config, ConexionSQLite db) throws Exception {
+    public static EnergyService preparar(AppConfig config, ConexionSQLite db) throws Exception {
         var plugins = new PluginLoader().cargar(config.plugins());
         var controller = new EnergyController(new Monitor(), new StrategySelector(config.reglas(), plugins));
         db.crearTablasIniciales();

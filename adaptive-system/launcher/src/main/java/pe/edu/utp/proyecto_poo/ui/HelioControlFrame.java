@@ -13,17 +13,26 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
 import java.awt.RenderingHints;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.text.ParseException;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
-import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -38,10 +47,12 @@ import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
+import pe.edu.utp.proyecto_poo.domain.DISPOSITIVO;
+import pe.edu.utp.proyecto_poo.domain.REGISTRO;
+import pe.edu.utp.proyecto_poo.launcher.EnergyService;
 
 /**
- * Capa de presentación independiente: contiene solamente Swing y datos visuales de muestra.
- * La integración futura debe conectar servicios reales sin reemplazar las estrategias del grupo.
+ * Capa de presentación: muestra los datos de SQLite y delega toda la lógica en EnergyService.
  */
 public final class HelioControlFrame extends JFrame {
     private static final String RESUMEN = "resumen";
@@ -50,6 +61,30 @@ public final class HelioControlFrame extends JFrame {
     private static final String HISTORIAL = "historial";
     private static final String ESTRATEGIAS = "estrategias";
     private static final Color AQUA = new Color(56, 214, 184);
+    private static final Locale ES = Locale.forLanguageTag("es-PE");
+    private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
+    /** Identificadores en el mismo orden que el selector; nulo significa selección automática. */
+    private static final String[] STRATEGY_IDS = {null, "ECO_ENERGIA", "performance", "adaptive-scala"};
+    private static final Map<String, String> STRATEGY_NAMES = Map.of(
+            "ECO_ENERGIA", "Eco", "performance", "Performance", "adaptive-scala", "Adaptive");
+
+    /** Equipo del selector: se muestra solo el nombre y se distingue por el objeto. */
+    private record DeviceOption(DISPOSITIVO device) {
+        @Override public String toString() { return device.getNombre(); }
+    }
+
+    /** Operación que puede fallar y cuyo error se muestra al usuario. */
+    @FunctionalInterface
+    private interface Action { void run() throws Exception; }
+
+    private final EnergyService service;
+    private List<DISPOSITIVO> devices = List.of();
+    private List<REGISTRO> history = List.of();
+    private final JLabel deviceCount = UiKit.label("00", 30, true, UiKit.BLUE);
+    private final JLabel simulationCount = UiKit.label("—", 30, true, UiKit.GREEN);
+    private final JLabel averageSaving = UiKit.label("—", 30, true, new Color(193, 130, 33));
+    private final DefaultTableModel recentModel = readOnlyModel("EQUIPO", "MODO", "AHORRO");
+    private final PowerChart chart = new PowerChart();
 
     private final CardLayout cards = new CardLayout();
     private final JPanel views = new JPanel(cards);
@@ -61,28 +96,32 @@ public final class HelioControlFrame extends JFrame {
     private final JTable deviceTable = UiKit.table(deviceModel);
     private final JTable historyTable = UiKit.table(historyModel);
     private final JTextField deviceSearch = UiKit.field("");
-    private final JComboBox<String> deviceChoice = new JComboBox<>(new String[]{"PC de oficina", "Laptop de laboratorio", "Servidor de pruebas"});
+    private final JComboBox<DeviceOption> deviceChoice = new JComboBox<>();
     private final JComboBox<String> strategyChoice = new JComboBox<>(new String[]{"Automático", "Eco", "Performance (Java)", "Adaptive (Scala)"});
-    private final JSpinner consumption = new JSpinner(new SpinnerNumberModel(100, 0, 50000, 10));
-    private final JSpinner load = new JSpinner(new SpinnerNumberModel(60, 0, 100, 5));
-    private final JSpinner temperature = new JSpinner(new SpinnerNumberModel(60, -30, 120, 1));
+    private final JSpinner consumption = new JSpinner(new SpinnerNumberModel(100.0, 0.0, 1_000_000.0, 10.0));
+    private final JSpinner load = new JSpinner(new SpinnerNumberModel(60.0, 0.0, 100.0, 5.0));
+    private final JSpinner temperature = new JSpinner(new SpinnerNumberModel(60.0, -30.0, 120.0, 1.0));
     private final JLabel previewValue = UiKit.label("— W", 36, true, UiKit.GREEN);
-    private final JLabel previewTitle = UiKit.label("Conexión pendiente", 18, true, UiKit.TEXT);
-    private final JLabel previewMessage = UiKit.label("Esta rama contiene únicamente la interfaz gráfica.", 13, false, UiKit.MUTED);
+    private final JLabel previewTitle = UiKit.label("Listo para evaluar", 18, true, UiKit.TEXT);
+    private final JLabel previewMessage = UiKit.label("Elige un equipo y ejecuta la simulación.", 13, false, UiKit.MUTED);
 
-    public HelioControlFrame() {
+    public HelioControlFrame(EnergyService service) {
         super("HelioControl · Interfaz gráfica");
+        this.service = service;
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setMinimumSize(new Dimension(1024, 680));
         setSize(1320, 840);
         setLocationRelativeTo(null);
         setLayout(new BorderLayout());
         getContentPane().setBackground(UiKit.BG);
-        fillSampleTables();
+        deviceChoice.addActionListener(e -> {
+            if (deviceChoice.getSelectedItem() instanceof DeviceOption o) consumption.setValue(o.device().getConsumoVatios());
+        });
         add(sidebar(), BorderLayout.WEST);
         add(center(), BorderLayout.CENTER);
         add(footer(), BorderLayout.SOUTH);
         show(RESUMEN);
+        attempt(this::refresh);
     }
 
     private static DefaultTableModel readOnlyModel(String... headers) {
@@ -91,13 +130,174 @@ public final class HelioControlFrame extends JFrame {
         };
     }
 
-    private void fillSampleTables() {
-        deviceModel.addRow(new Object[]{"D-001", "PC de oficina", "Computadora", "350", "Demo"});
-        deviceModel.addRow(new Object[]{"D-002", "Laptop de laboratorio", "Portátil", "120", "Demo"});
-        deviceModel.addRow(new Object[]{"D-003", "Servidor de pruebas", "Servidor", "600", "Demo"});
-        historyModel.addRow(new Object[]{"EJEMPLO", "PC de oficina", "Performance", "100 W", "5 %"});
-        historyModel.addRow(new Object[]{"EJEMPLO", "Laptop de laboratorio", "Eco", "120 W", "12 %"});
-        historyModel.addRow(new Object[]{"EJEMPLO", "Servidor de pruebas", "Adaptive", "200 W", "10 %"});
+    /** Vuelve a leer SQLite y actualiza tablas, indicadores, gráfico y selector. */
+    private void refresh() throws Exception {
+        devices = service.dispositivos();
+        history = service.registros();
+        deviceModel.setRowCount(0);
+        devices.forEach(d -> deviceModel.addRow(new Object[]{String.format("D-%03d", d.getId()), d.getNombre(),
+            d.getTipo(), number(d.getConsumoVatios()), "Registrado"}));
+        historyModel.setRowCount(0);
+        history.forEach(r -> historyModel.addRow(new Object[]{FECHA.format(Instant.parse(r.fechaHora())),
+            r.dispositivoNombre(), strategyName(r.estrategia()),
+            number(r.potenciaOriginal()) + " → " + number(r.potenciaFinal()) + " W", number(r.ahorroPorcentaje()) + " %"}));
+        recentModel.setRowCount(0);
+        history.stream().limit(3).forEach(r -> recentModel.addRow(new Object[]{r.dispositivoNombre(),
+            strategyName(r.estrategia()), number(r.ahorroPorcentaje()) + " %"}));
+        deviceCount.setText(String.format("%02d", devices.size()));
+        simulationCount.setText(history.isEmpty() ? "—" : String.format("%02d", history.size()));
+        averageSaving.setText(history.isEmpty() ? "—" : number(history.stream()
+            .mapToDouble(REGISTRO::ahorroPorcentaje).average().orElse(0)) + " %");
+        chart.show(history.stream().limit(5).toList().reversed());
+
+        int selectedId = deviceChoice.getSelectedItem() instanceof DeviceOption o ? o.device().getId() : -1;
+        Object power = consumption.getValue();
+        deviceChoice.removeAllItems();
+        devices.stream().map(DeviceOption::new).forEach(deviceChoice::addItem);
+        for (int i = 0; i < devices.size(); i++) {
+            if (devices.get(i).getId() == selectedId) {
+                deviceChoice.setSelectedIndex(i);
+                consumption.setValue(power);
+            }
+        }
+    }
+
+    private static String number(double value) {
+        return new DecimalFormat("0.##", DecimalFormatSymbols.getInstance(ES)).format(value);
+    }
+
+    private static String strategyName(String id) {
+        return STRATEGY_NAMES.getOrDefault(id, id);
+    }
+
+    private void attempt(Action action) {
+        try {
+            action.run();
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Operación no completada", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void inform(String message) {
+        JOptionPane.showMessageDialog(this, message, "HelioControl", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    /** Formulario adaptado del proyecto HelioControl_POO_Profesional. */
+    private void editDevice(DISPOSITIVO original) {
+        JTextField name = UiKit.field(original == null ? "" : original.getNombre());
+        JTextField type = UiKit.field(original == null ? "" : original.getTipo());
+        JTextField power = UiKit.field(original == null ? "" : Double.toString(original.getConsumoVatios()));
+        JPanel form = new JPanel(new GridLayout(6, 1, 5, 5));
+        form.setBackground(Color.WHITE);
+        form.setBorder(new EmptyBorder(14, 8, 12, 8));
+        form.add(UiKit.label("Nombre del dispositivo", 12, true, UiKit.TEXT));
+        form.add(name);
+        form.add(UiKit.label("Tipo (ej.: PC Escritorio, Laptop, Motor)", 12, true, UiKit.TEXT));
+        form.add(type);
+        form.add(UiKit.label("Potencia nominal (W)", 12, true, UiKit.TEXT));
+        form.add(power);
+        boolean[] saved = {false};
+        while (!saved[0]) {
+            if (JOptionPane.showConfirmDialog(this, form, original == null ? "Nuevo equipo" : "Editar equipo",
+                    JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
+            attempt(() -> {
+                service.guardarEquipo(original == null ? null : original.getId(),
+                    new EnergyService.Equipo(name.getText(), type.getText(), parsePower(power.getText())));
+                saved[0] = true;
+                refresh();
+            });
+        }
+    }
+
+    private static double parsePower(String text) {
+        try {
+            return Double.parseDouble(text.strip().replace(',', '.'));
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException("La potencia debe ser un número entre 0 y 1 000 000 W.");
+        }
+    }
+
+    private DISPOSITIVO selectedDevice() {
+        int row = deviceTable.getSelectedRow();
+        if (row < 0) {
+            inform("Selecciona primero un equipo de la tabla.");
+            return null;
+        }
+        return devices.get(deviceTable.convertRowIndexToModel(row));
+    }
+
+    private void deleteDevice() {
+        DISPOSITIVO device = selectedDevice();
+        if (device == null || JOptionPane.showConfirmDialog(this, "¿Eliminar '" + device.getNombre()
+                + "'?\nSus simulaciones permanecerán en el historial.", "Confirmar eliminación",
+                JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.YES_OPTION) return;
+        attempt(() -> {
+            service.eliminarEquipo(device.getId());
+            refresh();
+        });
+    }
+
+    private void runSimulation() throws Exception {
+        if (!(deviceChoice.getSelectedItem() instanceof DeviceOption option)) {
+            inform("Registra primero un equipo en Dispositivos.");
+            return;
+        }
+        try {
+            consumption.commitEdit();
+            load.commitEdit();
+            temperature.commitEdit();
+        } catch (ParseException ex) {
+            throw new IllegalArgumentException("Escribe valores válidos: consumo de 0 a 1 000 000 W, carga de 0 a 100 % y temperatura de -30 a 120 °C.");
+        }
+        REGISTRO r = service.simular(new EnergyService.Lectura(option.device().getId(), null, null,
+            ((Number) consumption.getValue()).doubleValue(), ((Number) load.getValue()).doubleValue(),
+            ((Number) temperature.getValue()).doubleValue()), STRATEGY_IDS[strategyChoice.getSelectedIndex()]);
+        previewTitle.setText(strategyName(r.estrategia()) + " · ahorro " + number(r.ahorroPorcentaje()) + " %");
+        previewValue.setText(number(r.potenciaFinal()) + " W");
+        previewMessage.setText("<html><div style='width:300px'>" + escape(r.regla()) + "<br>" + escape(r.accion()) + "</div></html>");
+        refresh();
+    }
+
+    private static String escape(String text) {
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
+    /** Exportación adaptada del proyecto HelioControl_POO_Profesional. */
+    private void exportCsv() {
+        if (history.isEmpty()) {
+            inform("El historial está vacío: no hay información para exportar.");
+            return;
+        }
+        JFileChooser chooser = new JFileChooser();
+        chooser.setSelectedFile(new java.io.File("helio_historial.csv"));
+        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        Path chosen = chooser.getSelectedFile().toPath();
+        Path file = chosen.toString().toLowerCase(Locale.ROOT).endsWith(".csv")
+            ? chosen : chosen.resolveSibling(chosen.getFileName() + ".csv");
+        if (Files.exists(file) && JOptionPane.showConfirmDialog(this, "El archivo ya existe. ¿Deseas reemplazarlo?",
+                "Confirmar", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+        attempt(() -> {
+            Files.writeString(file, csv(history), StandardCharsets.UTF_8);
+            inform("Archivo exportado: " + file);
+        });
+    }
+
+    static String csv(List<REGISTRO> records) {
+        StringBuilder out = new StringBuilder("﻿ID,Fecha,Equipo,Tipo,Original W,Final W,Ahorro %,Carga %,Temperatura C,Estrategia,Regla,Accion\r\n");
+        for (REGISTRO r : records) {
+            out.append(java.util.stream.Stream.of(r.id(), r.fechaHora(), r.dispositivoNombre(), r.tipo(),
+                    r.potenciaOriginal(), r.potenciaFinal(), r.ahorroPorcentaje(), r.carga(), r.temperatura(),
+                    r.estrategia(), r.regla(), r.accion())
+                .map(HelioControlFrame::cell).collect(java.util.stream.Collectors.joining(","))).append("\r\n");
+        }
+        return out.toString();
+    }
+
+    private static String cell(Object value) {
+        String text = value.toString().replace("\r", " ").replace("\n", " ");
+        // Evita que una hoja de cálculo interprete el texto como fórmula.
+        if (value instanceof String && !text.isEmpty() && "=+-@".indexOf(text.charAt(0)) >= 0) text = "'" + text;
+        return '"' + text.replace("\"", "\"\"") + '"';
     }
 
     private JPanel sidebar() {
@@ -129,11 +329,11 @@ public final class HelioControlFrame extends JFrame {
         addMenu(top, ESTRATEGIAS, "⚙    Estrategias");
         side.add(top, BorderLayout.NORTH);
         JPanel bottom = vertical();
-        bottom.add(UiKit.label("●  Vista de demostración", 12, true, AQUA));
+        bottom.add(UiKit.label("●  Sistema local", 12, true, AQUA));
         bottom.add(Box.createVerticalStrut(8));
-        bottom.add(UiKit.label("Rama: interfaz-grafica", 11, false, new Color(160, 177, 200)));
+        bottom.add(UiKit.label("Proyecto POO", 11, false, new Color(160, 177, 200)));
         bottom.add(Box.createVerticalStrut(7));
-        bottom.add(UiKit.label("Sin base de datos ni motor", 11, false, new Color(160, 177, 200)));
+        bottom.add(UiKit.label("SQLite y motor activos", 11, false, new Color(160, 177, 200)));
         side.add(bottom, BorderLayout.SOUTH);
         return side;
     }
@@ -181,7 +381,7 @@ public final class HelioControlFrame extends JFrame {
         topRight.setOpaque(false);
         topRight.add(UiKit.label(LocalDate.now().format(DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.forLanguageTag("es-PE"))), 12, false, UiKit.MUTED));
         JButton sync = UiKit.button("↻  Conectar", UiKit.WHITE, UiKit.TEXT);
-        sync.addActionListener(e -> showPending("Actualización de datos"));
+        sync.addActionListener(e -> attempt(this::refresh));
         topRight.add(sync);
         top.add(topRight, BorderLayout.EAST);
         panel.add(top, BorderLayout.NORTH);
@@ -199,48 +399,45 @@ public final class HelioControlFrame extends JFrame {
         JPanel p = new JPanel(new BorderLayout());
         p.setBackground(Color.WHITE);
         p.setBorder(new EmptyBorder(10, 30, 10, 28));
-        p.add(UiKit.label("MODO DEMOSTRACIÓN · Datos ficticios · Sin persistencia", 11, false, UiKit.MUTED), BorderLayout.WEST);
+        p.add(UiKit.label("SIMULACIÓN ACADÉMICA · Datos guardados en SQLite local", 11, false, UiKit.MUTED), BorderLayout.WEST);
         p.add(UiKit.label("HELIOCONTROL · INTERFAZ", 10, true, UiKit.MUTED), BorderLayout.EAST);
         return p;
     }
 
     private JPanel summaryView() {
         JPanel p = body();
-        p.add(header("Panel de indicadores", "Ejemplos visuales; los valores reales se conectarán después"));
+        p.add(header("Panel de indicadores", "Datos acumulados en la base SQLite local"));
         p.add(Box.createVerticalStrut(18));
         JPanel metrics = new JPanel(new GridLayout(1, 4, 14, 0));
         metrics.setOpaque(false);
         metrics.setMaximumSize(new Dimension(Integer.MAX_VALUE, 146));
-        metrics.add(metric("DISPOSITIVOS", "03", "Equipos de muestra", UiKit.BLUE));
-        metrics.add(metric("SIMULACIONES", "—", "Motor pendiente", UiKit.GREEN));
-        metrics.add(metric("AHORRO PROMEDIO", "—", "Cálculo pendiente", new Color(193, 130, 33)));
-        metrics.add(metric("ESTRATEGIAS", "03", "Eco · Performance · Adaptive", new Color(127, 86, 194)));
+        metrics.add(metric("DISPOSITIVOS", deviceCount, "Equipos registrados"));
+        metrics.add(metric("SIMULACIONES", simulationCount, "Evaluaciones guardadas"));
+        metrics.add(metric("AHORRO PROMEDIO", averageSaving, "Estimado por evaluación"));
+        metrics.add(metric("ESTRATEGIAS", UiKit.label("03", 30, true, new Color(127, 86, 194)), "Eco · Performance · Adaptive"));
         p.add(metrics);
         p.add(Box.createVerticalStrut(19));
         JPanel horizontal = new JPanel(new GridLayout(1, 2, 16, 0));
         horizontal.setOpaque(false);
         horizontal.setMaximumSize(new Dimension(Integer.MAX_VALUE, 300));
-        UiKit.Card graph = card("Comparación de potencia", "Ejemplo visual: no son mediciones reales");
-        graph.add(new DemoChart(), BorderLayout.CENTER);
+        UiKit.Card graph = card("Comparación de potencia", "Últimas 5 simulaciones; no son mediciones reales");
+        graph.add(chart, BorderLayout.CENTER);
         horizontal.add(graph);
-        UiKit.Card recent = card("Actividad reciente", "Filas de demostración");
-        JTable recentTable = UiKit.table(readOnlyModel("EQUIPO", "MODO", "AHORRO"));
-        ((DefaultTableModel)recentTable.getModel()).addRow(new Object[]{"PC de oficina", "Performance", "5 %"});
-        ((DefaultTableModel)recentTable.getModel()).addRow(new Object[]{"Laptop laboratorio", "Eco", "12 %"});
-        ((DefaultTableModel)recentTable.getModel()).addRow(new Object[]{"Servidor de pruebas", "Adaptive", "10 %"});
+        UiKit.Card recent = card("Actividad reciente", "Últimas evaluaciones guardadas");
+        JTable recentTable = UiKit.table(recentModel);
         recent.add(new JScrollPane(recentTable), BorderLayout.CENTER);
         horizontal.add(recent);
         p.add(horizontal);
         p.add(Box.createVerticalStrut(18));
-        p.add(hint("Estos números y registros son únicamente de muestra. Conectaremos los servicios del grupo después del merge."));
+        p.add(hint("Las cifras son estimaciones de una simulación académica, no lecturas de equipos reales."));
         return p;
     }
 
     private JPanel deviceView() {
         JPanel p = body();
-        p.add(header("Gestión de dispositivos", "Tabla visual lista para conectar al repositorio SQLite"));
+        p.add(header("Gestión de dispositivos", "Equipos guardados en el repositorio SQLite"));
         p.add(Box.createVerticalStrut(18));
-        UiKit.Card card = card("Dispositivos registrados", "Ejemplos sin persistencia");
+        UiKit.Card card = card("Dispositivos registrados", "Inventario persistente");
         JPanel controls = new JPanel(new BorderLayout(12, 0));
         controls.setOpaque(false);
         deviceSearch.setToolTipText("Buscar por nombre, tipo o ID");
@@ -251,9 +448,12 @@ public final class HelioControlFrame extends JFrame {
         JButton add = UiKit.button("+  Nuevo equipo", UiKit.BLUE, Color.WHITE);
         JButton edit = UiKit.button("Editar", UiKit.WHITE, UiKit.TEXT);
         JButton delete = UiKit.button("Eliminar", UiKit.WHITE, UiKit.RED);
-        add.addActionListener(e -> showPending("Registrar equipo"));
-        edit.addActionListener(e -> showPending("Editar equipo"));
-        delete.addActionListener(e -> showPending("Eliminar equipo"));
+        add.addActionListener(e -> editDevice(null));
+        edit.addActionListener(e -> {
+            DISPOSITIVO device = selectedDevice();
+            if (device != null) editDevice(device);
+        });
+        delete.addActionListener(e -> deleteDevice());
         actions.add(add); actions.add(edit); actions.add(delete);
         controls.add(actions, BorderLayout.EAST);
         card.add(controls, BorderLayout.NORTH);
@@ -263,7 +463,7 @@ public final class HelioControlFrame extends JFrame {
         card.add(tableScroll, BorderLayout.CENTER);
         p.add(card);
         p.add(Box.createVerticalStrut(18));
-        p.add(hint("Las acciones Nuevo, Editar y Eliminar todavía no modifican datos. El equipo conectará estas acciones a SQLite."));
+        p.add(hint("Las acciones Nuevo, Editar y Eliminar se guardan en SQLite. Selecciona una fila para editar o eliminar."));
         TableRowSorter<DefaultTableModel> filter = new TableRowSorter<>(deviceModel);
         deviceTable.setRowSorter(filter);
         deviceSearch.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
@@ -280,12 +480,12 @@ public final class HelioControlFrame extends JFrame {
 
     private JPanel simulatorView() {
         JPanel p = body();
-        p.add(header("Simulador energético", "Formulario de entrada listo para conectar al motor de estrategias"));
+        p.add(header("Simulador energético", "Formulario de entrada conectado al motor de estrategias"));
         p.add(Box.createVerticalStrut(18));
         JPanel layout = new JPanel(new GridLayout(1, 2, 18, 0));
         layout.setOpaque(false);
         layout.setMaximumSize(new Dimension(Integer.MAX_VALUE, 450));
-        UiKit.Card input = card("Configura la evaluación", "Parámetros visuales");
+        UiKit.Card input = card("Configura la evaluación", "Parámetros de la lectura");
         JPanel form = vertical();
         form.add(formRow("Dispositivo", deviceChoice));
         form.add(Box.createVerticalStrut(10));
@@ -298,16 +498,11 @@ public final class HelioControlFrame extends JFrame {
         form.add(formRow("Temperatura (°C)", temperature));
         form.add(Box.createVerticalStrut(18));
         JButton run = UiKit.button("▶  Ejecutar simulación", UiKit.BLUE, Color.WHITE);
-        run.addActionListener(e -> {
-            previewTitle.setText("Motor todavía no conectado");
-            previewValue.setText("— W");
-            previewMessage.setText("La interfaz recogió los datos, pero no calcula resultados.");
-            showPending("Ejecutar simulación");
-        });
+        run.addActionListener(e -> attempt(this::runSimulation));
         form.add(run);
         input.add(form, BorderLayout.CENTER);
         layout.add(input);
-        UiKit.Card result = card("Resultado de la evaluación", "Área reservada para el resultado real");
+        UiKit.Card result = card("Resultado de la evaluación", "Potencia final estimada");
         JPanel panel = vertical();
         panel.add(Box.createVerticalStrut(18));
         panel.add(previewTitle);
@@ -318,7 +513,7 @@ public final class HelioControlFrame extends JFrame {
         panel.add(Box.createVerticalStrut(24));
         panel.add(UiKit.label("Estrategias: Eco / Performance / Adaptive", 13, true, UiKit.TEXT));
         panel.add(Box.createVerticalStrut(10));
-        panel.add(hint("Se conectará al controlador del grupo; no se inventan ahorros ni lecturas reales."));
+        panel.add(hint("Automático elige la estrategia; los valores son estimaciones, no lecturas reales."));
         result.add(panel, BorderLayout.CENTER);
         layout.add(result);
         p.add(layout);
@@ -327,13 +522,13 @@ public final class HelioControlFrame extends JFrame {
 
     private JPanel historyView() {
         JPanel p = body();
-        p.add(header("Historial de simulaciones", "Tabla visual lista para leer registros del equipo"));
+        p.add(header("Historial de simulaciones", "Registros guardados por el equipo en SQLite"));
         p.add(Box.createVerticalStrut(18));
-        UiKit.Card card = card("Evaluaciones anteriores", "Datos de muestra, no guardados en SQLite");
+        UiKit.Card card = card("Evaluaciones anteriores", "De la más reciente a la más antigua");
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         actions.setOpaque(false);
         JButton export = UiKit.button("Exportar CSV", UiKit.WHITE, UiKit.TEXT);
-        export.addActionListener(e -> showPending("Exportar CSV"));
+        export.addActionListener(e -> exportCsv());
         actions.add(export);
         card.add(actions, BorderLayout.NORTH);
         JScrollPane table = new JScrollPane(historyTable);
@@ -342,13 +537,13 @@ public final class HelioControlFrame extends JFrame {
         card.add(table, BorderLayout.CENTER);
         p.add(card);
         p.add(Box.createVerticalStrut(18));
-        p.add(hint("El historial definitivo dependerá de RepositorioSimulaciones, que pertenece a la integración del grupo."));
+        p.add(hint("Cada registro conserva la lectura, la estrategia elegida, la regla aplicada y el resultado."));
         return p;
     }
 
     private JPanel strategyView() {
         JPanel p = body();
-        p.add(header("Estrategias energéticas", "Vista de conexión entre el motor del equipo y la interfaz"));
+        p.add(header("Estrategias energéticas", "Plugins que el motor carga mediante Reflection"));
         p.add(Box.createVerticalStrut(18));
         JPanel cards = new JPanel(new GridLayout(1, 3, 14, 0));
         cards.setOpaque(false);
@@ -358,7 +553,7 @@ public final class HelioControlFrame extends JFrame {
         cards.add(strategyCard("Adaptive", "Ajuste adaptativo", "Guillermo · Scala", new Color(134, 91, 200)));
         p.add(cards);
         p.add(Box.createVerticalStrut(18));
-        p.add(hint("Esta interfaz no contiene las implementaciones de Strategy. El motor de selección se integrará más adelante."));
+        p.add(hint("La interfaz no contiene implementaciones de Strategy: el motor las carga según config.json."));
         return p;
     }
 
@@ -378,11 +573,10 @@ public final class HelioControlFrame extends JFrame {
         return card;
     }
 
-    private UiKit.Card metric(String tag, String number, String detail, Color accent) {
+    private UiKit.Card metric(String tag, JLabel value, String detail) {
         UiKit.Card c = UiKit.card();
         c.setLayout(new BorderLayout(0, 7));
         JLabel label = UiKit.label(tag, 10, true, UiKit.MUTED);
-        JLabel value = UiKit.label(number, 30, true, accent);
         c.add(label, BorderLayout.NORTH);
         c.add(value, BorderLayout.CENTER);
         c.add(UiKit.label(detail, 11, false, UiKit.MUTED), BorderLayout.SOUTH);
@@ -464,15 +658,16 @@ public final class HelioControlFrame extends JFrame {
         }
     }
 
-    private void showPending(String feature) {
-        JOptionPane.showMessageDialog(this,
-            feature + "\n\nEsta rama contiene solo la interfaz gráfica.\nLa funcionalidad se conectará al proyecto grupal después del merge.",
-            "Pendiente de integración", JOptionPane.INFORMATION_MESSAGE);
-    }
+    /** Compara la potencia original y la optimizada de las últimas simulaciones guardadas. */
+    private static final class PowerChart extends JPanel {
+        private List<REGISTRO> records = List.of();
 
-    /** Gráfica visual de muestra, no representa resultados de un motor real. */
-    private static final class DemoChart extends JPanel {
-        DemoChart() { setOpaque(false); setPreferredSize(new Dimension(400, 180)); }
+        void show(List<REGISTRO> latest) {
+            records = latest;
+            repaint();
+        }
+
+        PowerChart() { setOpaque(false); setPreferredSize(new Dimension(400, 180)); }
         @Override protected void paintComponent(Graphics g) {
             super.paintComponent(g);
             Graphics2D gg = (Graphics2D) g.create();
@@ -484,10 +679,11 @@ public final class HelioControlFrame extends JFrame {
                 int y = 20 + i * (height - 44) / 4;
                 gg.drawLine(14, y, width - 14, y);
             }
-            double[] a = {0.76, 0.58, 0.94, 0.63, 0.84};
-            double[] b = {0.63, 0.47, 0.81, 0.54, 0.72};
+            double max = Math.max(1, records.stream().mapToDouble(REGISTRO::potenciaOriginal).max().orElse(1));
+            double[] a = records.stream().mapToDouble(r -> r.potenciaOriginal() / max).toArray();
+            double[] b = records.stream().mapToDouble(r -> r.potenciaFinal() / max).toArray();
             for (int i = 0; i < a.length; i++) {
-                int x = 30 + i * (width - 80) / a.length;
+                int x = 30 + i * (width - 80) / 5;
                 int baseline = height - 25;
                 int range = height - 70;
                 gg.setColor(new Color(73, 103, 220));
@@ -498,7 +694,7 @@ public final class HelioControlFrame extends JFrame {
             gg.setColor(UiKit.MUTED);
             gg.setFont(UiKit.font(11, false));
             gg.drawString("Consumo original", 20, height - 5);
-            gg.drawString("Consumo optimizado (muestra)", 165, height - 5);
+            gg.drawString("Consumo optimizado", 165, height - 5);
             gg.dispose();
         }
     }
