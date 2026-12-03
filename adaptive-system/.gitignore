@@ -4,3 +4,5 @@
 *.db-wal
 .env
 nbactions-*.xml
+docs/referencia/
+helio_historial.csv
