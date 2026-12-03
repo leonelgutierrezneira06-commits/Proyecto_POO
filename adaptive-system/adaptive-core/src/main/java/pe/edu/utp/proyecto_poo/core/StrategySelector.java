@@ -61,6 +61,16 @@ public final class StrategySelector {
                 : respaldo(contexto, regla.motivo() + " " + regla.pluginId() + " no admite la lectura.");
     }
 
+    /** Selección manual: no hay respaldo, la estrategia pedida debe admitir la lectura. */
+    public Decision elegir(String pluginId, Context contexto) {
+        var plugin = plugins.get(pluginId);
+        if (plugin == null) throw new IllegalArgumentException("Estrategia desconocida: " + pluginId + ".");
+        if (!plugin.supports(contexto)) {
+            throw new IllegalArgumentException("La estrategia " + pluginId + " no admite esta lectura.");
+        }
+        return new Decision(plugin, "Selección manual del usuario.");
+    }
+
     /** Devuelve el plugin de ahorro, siempre que admita la lectura. */
     Decision respaldo(Context contexto, String motivo) {
         var plugin = plugins.get(respaldoId);

@@ -73,6 +73,16 @@ class EnergyControllerTest {
     }
 
     @Test
+    void elModoManualNoUsaRespaldo() {
+        var c = controller(ahorro);
+        assertEquals("d", c.evaluar(lectura(60, 30), "d").resultado().getStrategyId());
+        assertEquals("Selección manual del usuario.", c.evaluar(lectura(90, 30), "a").regla());
+        assertThrows(IllegalArgumentException.class, () -> c.evaluar(lectura(82, 91), "d"));
+        assertThrows(IllegalArgumentException.class, () -> c.evaluar(lectura(50, -5), "d"));
+        assertThrows(IllegalArgumentException.class, () -> c.evaluar(lectura(60, 30), "otra"));
+    }
+
+    @Test
     void exigeLosPluginsDeTodosLosRoles() {
         assertThrows(IllegalArgumentException.class,
                 () -> new StrategySelector(REGLAS, Map.of("a", ahorro, "r", rendimiento)));

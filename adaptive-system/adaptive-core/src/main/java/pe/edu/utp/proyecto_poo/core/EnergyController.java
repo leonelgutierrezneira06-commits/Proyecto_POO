@@ -31,6 +31,17 @@ public final class EnergyController {
         return validar(decision, respuesta, input);
     }
 
+    /** Ejecuta la estrategia elegida por el usuario, sin respaldo. */
+    public Evaluation evaluar(EnergyInput input, String pluginId) {
+        Context contexto = monitor.medir(input);
+        var decision = selector.elegir(pluginId, contexto);
+        Result<EnergyResult> respuesta = ejecutar(decision, contexto, input);
+        if (!respuesta.isSuccess()) {
+            throw new IllegalArgumentException(pluginId + " rechazó la lectura: " + respuesta.getMessage());
+        }
+        return validar(decision, respuesta, input);
+    }
+
     /** Única vía de ejecución: exige que el plugin admita el contexto. */
     private static Result<EnergyResult> ejecutar(StrategySelector.Decision decision, Context contexto,
             EnergyInput input) {
