@@ -1,0 +1,15 @@
+PROJECT_NAME           = HelioControl
+PROJECT_BRIEF          = "Sistema autoadaptativo de control energético"
+OUTPUT_DIRECTORY       = docs/referencia
+OUTPUT_LANGUAGE        = Spanish
+INPUT                  = docs/arquitectura.md plugin-api/src/main/java domain/src/main/java adaptive-core/src/main/java plugins-java/src/main/java persistence/src/main/java launcher/src/main/java
+USE_MDFILE_AS_MAINPAGE  = docs/arquitectura.md
+IMAGE_PATH             = docs/diagramas
+FILE_PATTERNS          = *.java *.md
+RECURSIVE              = YES
+EXTRACT_ALL            = YES
+OPTIMIZE_OUTPUT_JAVA   = YES
+GENERATE_LATEX         = NO
+GENERATE_TREEVIEW      = YES
+QUIET                  = YES
+STRIP_FROM_PATH = .
