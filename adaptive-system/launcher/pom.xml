@@ -21,10 +21,6 @@
     </resources>
     <plugins>
       <plugin>
-        <groupId>org.codehaus.mojo</groupId><artifactId>exec-maven-plugin</artifactId>
-        <configuration><skip>false</skip><mainClass>pe.edu.utp.proyecto_poo.ui.HelioControlApp</mainClass></configuration>
-      </plugin>
-      <plugin>
         <groupId>org.jacoco</groupId><artifactId>jacoco-maven-plugin</artifactId>
         <executions><execution><id>coverage-aggregate</id><phase>verify</phase>
           <goals><goal>report-aggregate</goal></goals>
@@ -42,6 +38,11 @@
             <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer"><mainClass>pe.edu.utp.proyecto_poo.ui.HelioControlApp</mainClass></transformer>
           </transformers>
         </configuration></execution></executions>
+      </plugin>
+      <!-- Después de shade: F6 necesita el JAR ejecutable ya generado. -->
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId><artifactId>exec-maven-plugin</artifactId>
+        <configuration><skip>false</skip><mainClass>pe.edu.utp.proyecto_poo.ui.HelioControlApp</mainClass></configuration>
       </plugin>
     </plugins>
   </build>
