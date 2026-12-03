@@ -1,7 +1,7 @@
 digraph Arquitectura {
-  graph [rankdir=TB, bgcolor="white", pad=.2, nodesep=.3, ranksep=.40, fontname="DejaVu Sans"];
-  node [shape=component, style="filled", color="#456e5b", fillcolor="#edf5ee", fontname="DejaVu Sans", fontsize=11];
-  edge [color="#587367", fontname="DejaVu Sans", fontsize=9];
+  graph [rankdir=TB, bgcolor="white", pad=.2, nodesep=.3, ranksep=.40, fontname="Arial"];
+  node [shape=component, style="filled", color="#456e5b", fillcolor="#edf5ee", fontname="Arial", fontsize=11];
+  edge [color="#587367", fontname="Arial", fontsize=9];
   Web [label="Swing / panel web / consola"];
   Launcher [label="launcher\nEnergyService"];
   Core [label="adaptive-core\nMonitor · Controller · Selector"];

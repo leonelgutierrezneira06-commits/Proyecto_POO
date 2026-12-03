@@ -1,7 +1,7 @@
 # Reporte de pruebas y cobertura
 
 - **Fecha:** 2 de diciembre de 2026
-- **Commit probado:** `522157e` (rama local `interfaz-grafica`). Este reporte se añadió después, sin cambios de código.
+- **Commit probado:** `522157e` (rama local `interfaz-grafica`). Las secciones «Acción F6 de NetBeans» y «Documentación generada» son posteriores.
 - **Entorno:** Windows 11, Temurin JDK 21.0.13.1, Maven 3.9.11 (Wrapper), Scala 3.3.6
 
 ## Pruebas automáticas
@@ -36,6 +36,19 @@ Se exportó el commit con `git archive` a una carpeta con espacios en la ruta. E
 | `Iniciar_HelioControl.cmd --demo` sin compilar | Compila y ejecuta |
 
 El primer intento con CRLF **falló**: el POM padre empezaba con una línea vacía y Maven no podía leerlo. Se corrigió en `32e7b67` y se repitieron todas las comprobaciones de la tabla.
+
+## Acción F6 de NetBeans
+
+Se probó `package -Dhelio.run=true -DskipTests=true` en copias sin compilar, con JDK 21. Esta comprobación es posterior a `522157e`.
+
+- El primer intento **falló**: `exec` se ejecutaba antes que `shade` y no encontraba el JAR. Se corrigió en `f48d48f`.
+- Después, la ventana se abre con el Maven de NetBeans 31, el de NetBeans 29 y el Wrapper. Al cerrarla, termina con BUILD SUCCESS.
+- Tras el cambio, `clean install` volvió a pasar las 40 pruebas.
+
+## Documentación generada
+
+- Doxygen 1.18.0 generó la referencia en `docs/referencia/html`, carpeta que Git ignora. Se usó con Graphviz activado (`HAVE_DOT=YES`) y solo dio un aviso: el gráfico de inclusiones de `HelioControlFrame.java` es demasiado grande. Doxygen no procesa los archivos Scala.
+- Graphviz 16.1.2 generó los cuatro SVG de `docs/diagrams`.
 
 ## Cobertura de líneas (JaCoCo)
 
@@ -81,8 +94,8 @@ Además, la entrada del escenario 3 pasó a 60 % de carga, con 900 W y 91 °C, p
 ## No comprobado
 
 - El diálogo de guardado del CSV. Su contenido sí tiene una prueba unitaria.
-- La referencia de Doxygen y el renderizado de los `.dot`: Doxygen y Graphviz no están instalados.
-- Linux, macOS y la ejecución con F6 en NetBeans.
+- Linux y macOS.
+- Los pasos dentro de la ventana de NetBeans. Sí se ejecutó la misma acción de F6 desde la línea de comandos.
 
 ## Limitación conocida
 

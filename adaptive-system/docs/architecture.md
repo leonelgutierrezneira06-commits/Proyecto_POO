@@ -144,4 +144,14 @@ Cada registro copia el nombre y el tipo del equipo. Al eliminar un equipo se anu
 | PUT, DELETE | `/api/registros/{id}` | Reevalúa o elimina una lectura |
 | POST | `/api/escenarios` | Ejecuta el escenario `id` o `todos` |
 
-Los fuentes Graphviz equivalentes están en `docs/diagrams`.
+## Diagramas Graphviz
+
+Versiones generadas con `dot -Tsvg` a partir de los fuentes `.dot` de `docs/diagrams`.
+
+![Componentes](diagrams/componentes.svg)
+
+![Clases](diagrams/clases.svg)
+
+![Selección de estrategia](diagrams/seleccion.svg)
+
+![Modelo de datos](diagrams/datos.svg)
