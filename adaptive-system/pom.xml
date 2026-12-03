@@ -21,6 +21,16 @@
     <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>5.13.4</version><scope>test</scope></dependency>
   </dependencies>
   <build><plugins>
+    <plugin>
+      <groupId>org.apache.maven.plugins</groupId><artifactId>maven-enforcer-plugin</artifactId><version>3.6.1</version>
+      <executions><execution>
+        <id>exigir-java-21</id><goals><goal>enforce</goal></goals>
+        <configuration><rules>
+          <requireJavaVersion><version>[21,22)</version><message>HelioControl se compila con JDK 21. Configura JAVA_HOME con un JDK 21.</message></requireJavaVersion>
+          <requireMavenVersion><version>[3.9,4)</version></requireMavenVersion>
+        </rules></configuration>
+      </execution></executions>
+    </plugin>
     <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.14.1</version></plugin>
     <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.5.4</version></plugin>
     <plugin><groupId>org.jacoco</groupId><artifactId>jacoco-maven-plugin</artifactId><version>0.8.13</version><executions>
