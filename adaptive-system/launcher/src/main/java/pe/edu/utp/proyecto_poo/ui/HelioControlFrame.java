@@ -484,7 +484,7 @@ public final class HelioControlFrame extends JFrame {
         p.add(Box.createVerticalStrut(18));
         JPanel layout = new JPanel(new GridLayout(1, 2, 18, 0));
         layout.setOpaque(false);
-        layout.setMaximumSize(new Dimension(Integer.MAX_VALUE, 450));
+        layout.setMaximumSize(new Dimension(Integer.MAX_VALUE, 500));
         UiKit.Card input = card("Configura la evaluación", "Parámetros de la lectura");
         JPanel form = vertical();
         form.add(formRow("Dispositivo", deviceChoice));
