@@ -1,4 +1,4 @@
-package com.mycompany.pe.edu.utp.proyecto_poo;
+package pe.edu.utp.proyecto_poo.core;
 
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
