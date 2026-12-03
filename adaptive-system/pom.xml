@@ -37,5 +37,10 @@
           <execution><goals><goal>prepare-agent</goal></goals></execution>
           <execution><id>coverage</id><phase>verify</phase><goals><goal>report</goal></goals></execution>
         </executions></plugin>
+    <plugin>
+      <!-- Solo launcher se ejecuta; permite usar exec:java desde la raíz con -am. -->
+      <groupId>org.codehaus.mojo</groupId><artifactId>exec-maven-plugin</artifactId><version>3.5.0</version>
+      <configuration><skip>true</skip></configuration>
+    </plugin>
   </plugins></build>
 </project>
