@@ -185,7 +185,7 @@ function renderMeta(meta) {
   const hints = {
     ECO_ENERGIA: `Carga por debajo de ${pct(rules.cargaEco)}`,
     performance: `Carga desde ${pct(rules.cargaPerformance)} con temperatura apta`,
-    "adaptive-scala": `Temperatura desde ${temp(rules.temperaturaAlta)} o ajuste intermedio`
+    "adaptive-scala": `Ajuste intermedio y temperatura desde ${temp(rules.temperaturaAlta)}, si admite la carga`
   };
   const strategyList = $("strategies");
   strategyList.replaceChildren();
