@@ -254,7 +254,7 @@ public final class HelioControlFrame extends JFrame {
             ((Number) temperature.getValue()).doubleValue()), STRATEGY_IDS[strategyChoice.getSelectedIndex()]);
         previewTitle.setText(strategyName(r.estrategia()) + " · ahorro " + number(r.ahorroPorcentaje()) + " %");
         previewValue.setText(number(r.potenciaFinal()) + " W");
-        previewMessage.setText("<html><div style='width:300px'>" + escape(r.regla()) + "<br>" + escape(r.accion()) + "</div></html>");
+        previewMessage.setText("<html><div style='width:200px'>" + escape(r.regla()) + "<br>" + escape(r.accion()) + "</div></html>");
         refresh();
     }
 
