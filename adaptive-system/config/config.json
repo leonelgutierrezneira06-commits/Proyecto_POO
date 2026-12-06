@@ -1,0 +1,17 @@
+{
+  "reglas": {
+    "cargaEco": 40,
+    "cargaPerformance": 70,
+    "temperaturaAlta": 85,
+    "roles": {
+      "ahorro": "ECO_ENERGIA",
+      "rendimiento": "performance",
+      "adaptativa": "adaptive-scala"
+    }
+  },
+  "plugins": [
+    "com.mycompany.pe.edu.utp.proyecto_poo.EstrategiaEcoEnergia",
+    "pe.edu.utp.proyecto_poo.plugins.java.PerformanceEnergyStrategy",
+    "pe.edu.utp.proyecto_poo.plugins.scala.AdaptiveEnergyStrategy"
+  ]
+}
