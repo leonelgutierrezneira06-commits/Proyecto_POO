@@ -8,14 +8,31 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 
-/** Abre conexiones SQLite independientes y aplica el esquema de forma transaccional. */
+/**
+ * Gestiona las conexiones independientes a la base de datos SQLite y la inicializacion
+ * transaccional del esquema de tablas del sistema HelioControl.
+ *
+ * @author Camila
+ * @version 1.0
+ */
 public final class ConexionSQLite {
     private final Path archivo;
 
+    /**
+     * Construye el gestor de conexion normalizando la ruta del archivo SQLite.
+     *
+     * @param archivo ruta del archivo de base de datos SQLite.
+     */
     public ConexionSQLite(Path archivo) {
         this.archivo = archivo.toAbsolutePath().normalize();
     }
 
+    /**
+     * Abre una nueva conexion JDBC hacia SQLite habilitando claves foraneas y tiempo de espera.
+     *
+     * @return conexion activa lista para ejecutar consultas.
+     * @throws SQLException si ocurre un error al abrir o configurar la conexion.
+     */
     public Connection conectar() throws SQLException {
         Connection conexion = DriverManager.getConnection("jdbc:sqlite:" + archivo);
         try (var stmt = conexion.createStatement()) {
@@ -32,6 +49,12 @@ public final class ConexionSQLite {
         }
     }
 
+    /**
+     * Crea el directorio destino si no existe y ejecuta el script SQL inicial de forma atomica.
+     *
+     * @throws IOException si no se encuentra o no se puede leer el recurso {@code /db/schema.sql}.
+     * @throws SQLException si falla alguna sentencia DDL durante la creacion de tablas.
+     */
     public void crearTablasIniciales() throws IOException, SQLException {
         Files.createDirectories(archivo.getParent());
         try (var recurso = ConexionSQLite.class.getResourceAsStream("/db/schema.sql")) {
