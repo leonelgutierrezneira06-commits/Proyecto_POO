@@ -1,0 +1,40 @@
+{
+  "sistema": {
+    "nombre": "HelioControl",
+    "version": "1.0.0",
+    "baseDatos": "control_energetico.db",
+    "puerto": 8080
+  },
+  "umbrales": {
+    "cargaAlta": 80.0,
+    "cargaCritica": 95.0,
+    "temperaturaAlta": 65.0,
+    "temperaturaCritica": 85.0
+  },
+  "reglas": [
+    {
+      "id": "R01",
+      "nombre": "Ahorro preventivo por carga alta",
+      "condicion": "carga >= 80 && temperatura < 65",
+      "estrategia": "AhorroModerado",
+      "accion": "Reducir potencia en 20%",
+      "factorReduccion": 0.20
+    },
+    {
+      "id": "R02",
+      "nombre": "Proteccion termica critica",
+      "condicion": "temperatura >= 85 || carga >= 95",
+      "estrategia": "AhorroCritico",
+      "accion": "Reducir potencia en 50%",
+      "factorReduccion": 0.50
+    },
+    {
+      "id": "R03",
+      "nombre": "Operacion nominal",
+      "condicion": "carga < 80 && temperatura < 65",
+      "estrategia": "OperacionNormal",
+      "accion": "Mantener potencia nominal",
+      "factorReduccion": 0.0
+    }
+  ]
+}
