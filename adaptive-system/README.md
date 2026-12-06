@@ -1,62 +1,82 @@
 # HelioControl
 
-Sistema autoadaptativo de control energético. La interfaz web local permite simular lecturas de un equipo, cambiar de estrategia según la carga y la temperatura, y guardar el resultado en SQLite. El proyecto usa Java 21, Scala 3.3, Reflection y Maven. Las reducciones son estimaciones de una simulación académica.
+Sistema autoadaptativo de control energético. Mide carga y temperatura, elige una estrategia Java o Scala mediante reglas y Reflection, y guarda cada decisión en SQLite. Los ahorros son estimaciones de una simulación académica.
 
-## Inicio rápido en Windows
+## Requisitos
 
-1. Extrae el ZIP completo y entra a la carpeta `adaptive-system`.
-2. Comprueba con `java -version` que tienes Java 21 o posterior. Para compilar usa el JDK 21.
-3. Abre `Iniciar_HelioControl.cmd`. Si el navegador sigue cerrado, abre [http://127.0.0.1:8080](http://127.0.0.1:8080).
-4. En **Resumen**, pulsa **Ejecutar 3 escenarios**. Cada ejecución se guarda en el historial.
+- **JDK 21** en `JAVA_HOME`. Maven rechaza cualquier otra versión.
+- Conexión a Internet en la primera compilación. Maven 3.9.11 se obtiene con el Wrapper.
 
-El JAR incluido trae los controladores de SQLite y las dependencias de Java y Scala. El archivo `control_energetico.db` se crea en la raíz cuando arranca el programa. Puedes detener el servidor con Ctrl+C en su consola.
+## Compilar y ejecutar
 
-## Abrir y ejecutar en NetBeans
-
-1. Ve a **File → Open Project** y abre la carpeta `adaptive-system`, que contiene el `pom.xml` padre.
-2. Selecciona **HelioControl** como proyecto principal. Usa el JDK 21 para ejecutar Maven.
-3. Haz clic derecho en **HelioControl → Run** o pulsa **F6**. La acción del proyecto compila los módulos, construye el JAR y arranca el panel. El puerto aparece en **Output**.
-4. La primera compilación requiere acceso a Maven Central para descargar las dependencias. Si deseas compilar o arrancar desde una terminal, usa los comandos de abajo.
-
-## Compilación, pruebas y consola
-
-En PowerShell, desde `adaptive-system`:
+Desde `adaptive-system`, en PowerShell (en Linux o macOS, `./mvnw`):
 
 ```powershell
+$env:JAVA_HOME = "C:\ruta\al\jdk-21"
+.\mvnw.cmd -version
 .\mvnw.cmd clean verify
-java -jar launcher/target/launcher-1.0.0-app.jar --abrir
-java -jar launcher/target/launcher-1.0.0-app.jar --demo
+.\mvnw.cmd clean install
+.\mvnw.cmd -pl launcher exec:java
 ```
 
-En Linux o macOS, ejecuta `./mvnw clean verify`. El informe de cobertura agregado queda en `launcher/target/site/jacoco-aggregate/index.html`. Cada módulo con pruebas genera sus resultados en `target/surefire-reports`. Las pruebas usan bases temporales.
+`-pl launcher exec:java` necesita que los demás módulos estén instalados, por eso va después de `clean install`.
 
-La opción `--demo` guarda tres ejecuciones y las muestra en la consola. Cada vez que ejecutas la demostración, se añaden tres registros nuevos.
+También se puede usar el JAR que genera `clean verify`:
 
-## Escenarios con la configuración incluida
+```powershell
+java -jar launcher/target/launcher-1.0.0-app.jar                # interfaz Swing
+java -jar launcher/target/launcher-1.0.0-app.jar --web --abrir  # panel web en http://127.0.0.1:8080
+java -jar launcher/target/launcher-1.0.0-app.jar --demo         # tres escenarios en consola
+```
 
-| Escenario | Entrada | Plugin elegido | Potencia final | Ahorro estimado |
-|---|---|---|---:|---:|
-| Operación ligera | 500 W, 30 %, 40 °C | ECO (Java) | 350 W | 30 % |
-| Demanda elevada | 750 W, 80 %, 68 °C | Performance (Java) | 712,50 W | 5 % |
-| Presión térmica | 900 W, 82 %, 91 °C | Adaptive (Scala) | 662,76 W | 26,36 % |
+`Iniciar_HelioControl.cmd` abre la interfaz y compila antes si falta el JAR. En NetBeans, abre la carpeta `adaptive-system`, selecciona JDK 21 para el proyecto y pulsa F6.
 
-La temperatura de 85 °C o superior tiene prioridad. Por debajo de ese umbral, Performance se aplica desde 70 % de carga cuando el plugin admite la temperatura. ECO se aplica con carga menor de 40 %. Adaptive cubre el ajuste intermedio y los casos térmicos.
+## Motor adaptativo
 
-## Configuración local
-
-| Variable | Valor predeterminado | Uso |
+| Prioridad | Condición | Estrategia |
 |---|---|---|
-| `HELIO_PORT` | `8080` | Puerto del servidor local |
-| `HELIO_DB` | `control_energetico.db` | Ruta al archivo SQLite |
-| `HELIO_CONFIG` | `config/config.json` | Reglas y clases de plugin |
+| 1 | Temperatura ≥ 85 °C | Adaptive si admite la lectura; si no, ECO |
+| 2 | Carga ≥ 70 % y Performance la admite | Performance |
+| 3 | Carga < 40 % | ECO |
+| 4 | Resto | Adaptive si la admite; si no, ECO |
 
-Para cambiar el puerto en PowerShell, ejecuta `$env:HELIO_PORT = "8090"` antes de iniciar el JAR desde esa consola. Si el JSON predeterminado no está junto al proyecto, el JAR usa la copia integrada. Si quieres usar los equipos de una base anterior, cierra la aplicación y apunta `HELIO_DB` a una copia del archivo original. El inicializador conserva la tabla de dispositivos y agrega el esquema de historial.
+| Estrategia | Lenguaje | Condiciones | Ahorro |
+|---|---|---|---|
+| ECO | Java | Carga 0–100 %, −30 a 120 °C | 30 %, 20 % o 10 % según la carga |
+| Performance | Java | Carga 70–100 %, 0 a menos de 85 °C | 5 %, o 0 % con carga ≥ 90 % o ≥ 75 °C |
+| Adaptive | Scala | Carga 40–75 %, temperatura no negativa | 10 % |
 
-## Archivos de entrega
+| Escenario (`--demo`) | Entrada | Estrategia | Potencia final |
+|---|---|---|---:|
+| Operación ligera | 500 W, 30 %, 40 °C | ECO | 350 W |
+| Demanda elevada | 750 W, 80 %, 68 °C | Performance | 712,5 W |
+| Presión térmica | 900 W, 60 %, 91 °C | Adaptive | 810 W |
 
-- `db/schema.sql` y `config/config.json` contienen el esquema y las reglas.
-- `docs/arquitectura.md` describe los módulos, los flujos y la API.
-- `docs/diagramas` incluye diagramas de componentes, selección y datos.
-- `docs/cobertura/index.html` abre el informe JaCoCo de esta entrega.
-- `Doxyfile` permite regenerar la documentación con `doxygen Doxyfile`. La salida HTML se abre en `docs/referencia/html/index.html`.
-- `docs/Informe_HelioControl.docx` y `docs/Presentacion_HelioControl.pptx` acompañan la sustentación.
+En modo manual no hay respaldo: si la estrategia no admite la lectura, se muestra un error y no se guarda nada.
+
+## Configuración
+
+Los umbrales, los roles y las clases de plugin están en `config/config.json`. Variables de entorno opcionales (ver `.env.example`):
+
+| Variable | Valor predeterminado |
+|---|---|
+| `HELIO_DB` | `control_energetico.db` |
+| `HELIO_CONFIG` | `config/config.json` |
+| `HELIO_PORT` | `8080` |
+
+SQLite no usa credenciales. El esquema está en `db/schema.sql` y se aplica al arrancar.
+
+## Documentación
+
+- [Arquitectura y diagramas UML](docs/architecture.md)
+- [Reporte de pruebas y cobertura](docs/reporte-pruebas.md)
+- `doxygen Doxyfile` genera la referencia en `docs/referencia/html` (requiere Doxygen).
+
+## Créditos y procedencia
+
+El historial de Git conserva los commits de todas las ramas del equipo. **Los créditos individuales están pendientes de confirmación por el equipo.** Lo comprobado hasta ahora:
+
+- La interfaz Swing procede de `HelioControl_Solo_Interfaz_NetBeans (2).zip`. El formulario de equipos y la exportación CSV se adaptaron de `HelioControl_POO_Profesional_NetBeans (4).zip`.
+- El panel web procede de `HelioControl.zip`. Los archivos de `adaptive-system` aportados por las ramas `Camila`, `Jose-Laquise` y `Gutierrez_Ronald` coinciden casi en su totalidad con ese ZIP.
+- Las estrategias Performance y Adaptive y sus pruebas proceden de la rama `Guillermo`.
+- La integración final se hizo con asistencia de Claude, indicada en los commits con `Co-Authored-By`.

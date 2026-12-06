@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>pe.edu.utp</groupId><artifactId>adaptive-system</artifactId><version>1.0.0</version></parent>
+  <artifactId>persistence</artifactId>
+  <dependencies>
+    <dependency><groupId>pe.edu.utp</groupId><artifactId>domain</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>org.xerial</groupId><artifactId>sqlite-jdbc</artifactId><version>${sqlite.version}</version></dependency>
+    <dependency><groupId>org.slf4j</groupId><artifactId>slf4j-nop</artifactId><version>1.7.36</version><scope>runtime</scope></dependency>
+  </dependencies>
+  <build><resources>
+    <resource><directory>${project.basedir}/../db</directory><targetPath>db</targetPath></resource>
+  </resources></build>
+</project>
