@@ -35,9 +35,14 @@
           <filters><filter><artifact>*:*</artifact><excludes><exclude>META-INF/*.SF</exclude><exclude>META-INF/*.DSA</exclude><exclude>META-INF/*.RSA</exclude><exclude>module-info.class</exclude></excludes></filter></filters>
           <transformers>
             <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
-            <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer"><mainClass>pe.edu.utp.proyecto_poo.launcher.Main</mainClass></transformer>
+            <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer"><mainClass>pe.edu.utp.proyecto_poo.ui.HelioControlApp</mainClass></transformer>
           </transformers>
         </configuration></execution></executions>
+      </plugin>
+      <!-- Después de shade: F6 necesita el JAR ejecutable ya generado. -->
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId><artifactId>exec-maven-plugin</artifactId>
+        <configuration><skip>false</skip><mainClass>pe.edu.utp.proyecto_poo.ui.HelioControlApp</mainClass></configuration>
       </plugin>
     </plugins>
   </build>
@@ -46,12 +51,12 @@
       <id>panel</id>
       <activation><property><name>helio.run</name></property></activation>
       <build><plugins><plugin>
-        <groupId>org.codehaus.mojo</groupId><artifactId>exec-maven-plugin</artifactId><version>3.5.0</version>
+        <groupId>org.codehaus.mojo</groupId><artifactId>exec-maven-plugin</artifactId>
         <executions><execution><id>panel-local</id><phase>package</phase><goals><goal>exec</goal></goals>
           <configuration>
             <executable>${java.home}/bin/java</executable>
             <workingDirectory>${project.basedir}/..</workingDirectory>
-            <arguments><argument>-jar</argument><argument>${project.build.directory}/${project.build.finalName}-app.jar</argument><argument>--abrir</argument></arguments>
+            <arguments><argument>-jar</argument><argument>${project.build.directory}/${project.build.finalName}-app.jar</argument></arguments>
           </configuration>
         </execution></executions>
       </plugin></plugins></build>

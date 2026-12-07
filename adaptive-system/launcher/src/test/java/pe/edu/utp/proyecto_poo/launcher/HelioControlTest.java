@@ -33,8 +33,8 @@ class HelioControlTest {
                 r.stream().map(entrada -> entrada.estrategia()).toList());
         assertEquals(350, r.get(0).potenciaFinal(), 0.001);
         assertEquals(712.5, r.get(1).potenciaFinal(), 0.001);
-        assertEquals(662.76, r.get(2).potenciaFinal(), 0.001);
-        assertEquals(26.36, r.get(2).ahorroPorcentaje(), 0.001);
+        assertEquals(810, r.get(2).potenciaFinal(), 0.001);
+        assertEquals(10, r.get(2).ahorroPorcentaje(), 0.001);
         var reabierto = Main.preparar(config, db);
         assertEquals(List.of(r.get(2), r.get(1), r.get(0)), reabierto.registros());
     }
@@ -45,9 +45,11 @@ class HelioControlTest {
         assertEquals("adaptive-scala", lectura(40, 30).estrategia());
         assertEquals("adaptive-scala", lectura(69.99, 30).estrategia());
         assertEquals("performance", lectura(70, 84.99).estrategia());
-        assertEquals("adaptive-scala", lectura(98, 85).estrategia());
-        assertEquals("adaptive-scala", lectura(25, 85).estrategia());
-        assertEquals("adaptive-scala", lectura(90, -1).estrategia());
+        assertEquals("adaptive-scala", lectura(60, 85).estrategia());
+        // Adaptive admite 40-75 % y Performance exige 0 a menos de 85 °C: responde el respaldo.
+        assertEquals("ECO_ENERGIA", lectura(98, 85).estrategia());
+        assertEquals("ECO_ENERGIA", lectura(25, 85).estrategia());
+        assertEquals("ECO_ENERGIA", lectura(90, -1).estrategia());
     }
 
     @Test
@@ -59,6 +61,18 @@ class HelioControlTest {
         assertTrue(servicio.registros().isEmpty());
         var cero = servicio.guardarLectura(null, new EnergyService.Lectura(null, "Equipo", "Inversor", 0, 25, 30));
         assertEquals(0, cero.ahorroPorcentaje());
+    }
+
+    @Test
+    void respaldaLosRechazosDeAdaptiveYNoEnModoManual() throws Exception {
+        assertEquals("ECO_ENERGIA", lectura(50, -5).estrategia());
+        var l = new EnergyService.Lectura(null, "Equipo", "Inversor", 900, 82, 91);
+        assertThrows(IllegalArgumentException.class, () -> servicio.simular(l, "adaptive-scala"));
+        assertEquals(1, servicio.registros().size());
+        assertEquals("ECO_ENERGIA", servicio.simular(l, null).estrategia());
+        assertEquals("ECO_ENERGIA", servicio.simular(l, "ECO_ENERGIA").estrategia());
+        assertEquals("adaptive-scala", servicio.simular(new EnergyService.Lectura(null, "Equipo", "Inversor",
+                100, 60, 60), "adaptive-scala").estrategia());
     }
 
     @Test

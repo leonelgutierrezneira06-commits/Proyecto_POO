@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>pe.edu.utp</groupId><artifactId>adaptive-system</artifactId><version>1.0.0</version>
+  <packaging>pom</packaging>
+  <name>HelioControl</name>
+  <modules>
+    <module>plugin-api</module><module>domain</module><module>adaptive-core</module><module>plugins-java</module><module>plugins-scala</module><module>persistence</module><module>launcher</module>
+  </modules>
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <maven.compiler.release>21</maven.compiler.release>
+    <scala.version>3.3.6</scala.version>
+    <jackson.version>2.20.1</jackson.version>
+    <sqlite.version>3.50.3.0</sqlite.version>
+  </properties>
+  <dependencies>
+    <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>5.13.4</version><scope>test</scope></dependency>
+  </dependencies>
+  <build><plugins>
+    <plugin>
+      <groupId>org.apache.maven.plugins</groupId><artifactId>maven-enforcer-plugin</artifactId><version>3.6.1</version>
+      <executions><execution>
+        <id>exigir-java-21</id><goals><goal>enforce</goal></goals>
+        <configuration><rules>
+          <requireJavaVersion><version>[21,22)</version><message>HelioControl se compila con JDK 21. Configura JAVA_HOME con un JDK 21.</message></requireJavaVersion>
+          <requireMavenVersion><version>[3.9,4)</version></requireMavenVersion>
+        </rules></configuration>
+      </execution></executions>
+    </plugin>
+    <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.14.1</version></plugin>
+    <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.5.4</version></plugin>
+    <plugin><groupId>org.jacoco</groupId><artifactId>jacoco-maven-plugin</artifactId><version>0.8.13</version><executions>
+          <execution><goals><goal>prepare-agent</goal></goals></execution>
+          <execution><id>coverage</id><phase>verify</phase><goals><goal>report</goal></goals></execution>
+        </executions></plugin>
+    <plugin>
+      <!-- Solo launcher se ejecuta; permite usar exec:java desde la raíz con -am. -->
+      <groupId>org.codehaus.mojo</groupId><artifactId>exec-maven-plugin</artifactId><version>3.5.0</version>
+      <configuration><skip>true</skip></configuration>
+    </plugin>
+  </plugins></build>
+</project>

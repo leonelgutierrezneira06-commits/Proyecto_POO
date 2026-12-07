@@ -13,7 +13,7 @@ public final class ScenarioRunner {
             new Scenario("performance", "Demanda elevada", "Carga alta dentro del rango térmico.",
                     "Inversor solar", 750, 80, 68, "performance"),
             new Scenario("adaptive", "Presión térmica", "La temperatura tiene prioridad sobre la demanda.",
-                    "Inversor solar", 900, 82, 91, "adaptive-scala"));
+                    "Inversor solar", 900, 60, 91, "adaptive-scala"));
 
     private ScenarioRunner() {}
 

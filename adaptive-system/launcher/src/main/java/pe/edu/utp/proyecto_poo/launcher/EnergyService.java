@@ -60,6 +60,11 @@ public final class EnergyService {
                 .orElseThrow(() -> new NoSuchElementException("Registro inexistente."));
     }
 
+    /** Guarda una lectura nueva; con estrategiaId nulo la selección es automática. */
+    public REGISTRO simular(Lectura lectura, String estrategiaId) throws SQLException {
+        return registros.guardar(evaluar(0, lectura, "Simulación manual", estrategiaId));
+    }
+
     public void eliminarLectura(long id) throws SQLException {
         if (!registros.eliminar(id)) throw new NoSuchElementException("Registro inexistente.");
     }
@@ -77,6 +82,11 @@ public final class EnergyService {
     }
 
     private REGISTRO evaluar(long id, Lectura lectura, String escenario) throws SQLException {
+        return evaluar(id, lectura, escenario, null);
+    }
+
+    private REGISTRO evaluar(long id, Lectura lectura, String escenario, String estrategiaId)
+            throws SQLException {
         String nombre = lectura.dispositivoNombre();
         String tipo = lectura.tipo();
         if (lectura.dispositivoId() != null) {
@@ -87,8 +97,9 @@ public final class EnergyService {
         }
         nombre = texto(nombre, 80, "nombre");
         tipo = texto(tipo, 60, "tipo");
-        var evaluacion = controller.evaluar(new EnergyInput(lectura.potencia(),
-                lectura.temperatura(), lectura.carga(), tipo));
+        var entrada = new EnergyInput(lectura.potencia(), lectura.temperatura(), lectura.carga(), tipo);
+        var evaluacion = estrategiaId == null ? controller.evaluar(entrada)
+                : controller.evaluar(entrada, estrategiaId);
         var r = evaluacion.resultado();
         return new REGISTRO(id, lectura.dispositivoId(), nombre, tipo, Instant.now().toString(),
                 escenario, lectura.carga(), lectura.temperatura(), r.getOriginalConsumption(),
